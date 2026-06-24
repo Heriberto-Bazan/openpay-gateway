@@ -1,0 +1,42 @@
+framework:
+    messenger:
+        failure_transport: failed
+
+        transports:
+            async:
+                dsn: 'redis://redis:6379'
+                retry_strategy:
+                    max_retries: 3
+                    delay: 1000
+                    multiplier: 2
+                    max_delay: 0
+                options:
+                    stream: openpay_messages
+                    group: openpay_workers
+                    consumer: openpay_consumer
+                    delete_after_ack: false
+
+            reconciliation:
+                dsn: 'redis://redis:6379'
+                retry_strategy:
+                    max_retries: 3
+                    delay: 2000
+                    multiplier: 2
+                options:
+                    stream: openpay_reconciliation
+                    group: reconciliation_workers
+                    consumer: reconciliation_consumer
+                    delete_after_ack: false
+
+            failed:
+                dsn: 'redis://redis:6379'
+                options:
+                    stream: openpay_failed
+                    group: failed_workers
+                    consumer: failed_consumer
+                    delete_after_ack: false
+
+        routing:
+            'App\Application\ProcessWebhook\ProcessWebhookMessage': async
+            'App\Application\ReconcileTransactions\ReconcileTransactionMessage': reconciliation
+            'App\Application\Notification\SendNotificationMessage': async

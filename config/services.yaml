@@ -1,0 +1,80 @@
+parameters:
+    openpay.merchant_id: '%env(OPENPAY_MERCHANT_ID)%'
+    openpay.private_key: '%env(OPENPAY_PRIVATE_KEY)%'
+    openpay.public_key: '%env(OPENPAY_PUBLIC_KEY)%'
+    openpay.sandbox: '%env(bool:OPENPAY_SANDBOX)%'
+    openpay.base_url: '%env(OPENPAY_BASE_URL)%'
+    openpay.webhook_secret: '%env(OPENPAY_WEBHOOK_SECRET)%'
+    reconciliation.threshold_minutes: '%env(int:RECONCILIATION_THRESHOLD_MINUTES)%'
+    reconciliation.max_retries: '%env(int:RECONCILIATION_MAX_RETRIES)%'
+    reconciliation.batch_size: '%env(int:RECONCILIATION_BATCH_SIZE)%'
+    notification.channel: '%env(NOTIFICATION_CHANNEL)%'
+    slack.webhook_url: '%env(SLACK_WEBHOOK_URL)%'
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: false
+
+    App\:
+        resource: '../src/'
+        exclude:
+            - '../src/DependencyInjection/'
+            - '../src/Domain/*/Entity/'
+            - '../src/Domain/*/ValueObject/'
+            - '../src/Domain/*/Event/'
+            - '../src/Kernel.php'
+
+    App\Interfaces\Http\Controller\:
+        resource: '../src/Interfaces/Http/Controller/'
+        tags: ['controller.service_arguments']
+
+    # ─── Openpay ───────────────────────────────────────────────────────────
+    App\Infrastructure\Openpay\OpenpayHttpClient:
+        arguments:
+            $merchantId: '%openpay.merchant_id%'
+            $privateKey: '%openpay.private_key%'
+            $baseUrl: '%openpay.base_url%'
+            $sandbox: '%openpay.sandbox%'
+
+    App\Application\CreateCharge\OpenpayGatewayInterface: '@App\Infrastructure\Openpay\OpenpayHttpClient'
+
+    # ─── Reconciliation ────────────────────────────────────────────────────
+    App\Domain\Transaction\Service\ReconciliationService:
+        arguments:
+            $thresholdMinutes: '%reconciliation.threshold_minutes%'
+            $maxRetries: '%reconciliation.max_retries%'
+            $batchSize: '%reconciliation.batch_size%'
+
+    # ─── Repository ────────────────────────────────────────────────────────
+    App\Domain\Transaction\Repository\TransactionRepositoryInterface: '@App\Infrastructure\Persistence\Doctrine\DoctrineTransactionRepository'
+
+    # ─── Notification ──────────────────────────────────────────────────────
+    App\Infrastructure\Notification\SlackNotificationAdapter:
+        arguments:
+            $webhookUrl: '%slack.webhook_url%'
+
+    App\Application\Notification\NotificationChannelInterface: '@App\Infrastructure\Notification\LogNotificationAdapter'
+
+    # ─── Idempotency ───────────────────────────────────────────────────────
+    App\Infrastructure\Cache\RedisIdempotencyStore:
+        arguments:
+            $ttl: 86400
+
+    App\Infrastructure\Cache\IdempotencyStoreInterface: '@App\Infrastructure\Cache\RedisIdempotencyStore'
+
+    # ─── Redis ─────────────────────────────────────────────────────────────
+    Redis:
+        class: Redis
+        calls:
+            - connect:
+                - '%env(REDIS_HOST)%'
+                - '%env(int:REDIS_PORT)%'
+
+    # ─── Webhook Signature Validator ───────────────────────────────────────
+    App\Interfaces\Http\Middleware\ValidateOpenpaySignature:
+        arguments:
+            $webhookSecret: '%openpay.webhook_secret%'
+        tags:
+            - { name: kernel.event_listener, event: kernel.request, priority: 10 }

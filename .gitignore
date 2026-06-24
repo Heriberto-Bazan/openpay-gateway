@@ -1,0 +1,53 @@
+# ─── Symfony ───────────────────────────────────────────────────────────────
+/var/cache/
+/var/log/
+/var/sessions/
+
+# ─── Dependencias ──────────────────────────────────────────────────────────
+/vendor/
+
+# ─── Entorno ───────────────────────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# ─── IDE ───────────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# ─── OS ────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ─── Docker ────────────────────────────────────────────────────────────────
+docker-compose.override.yml
+
+# ─── Testing ───────────────────────────────────────────────────────────────
+.phpunit.result.cache
+/coverage/
+
+###> symfony/framework-bundle ###
+/.env.local
+/.env.local.php
+/.env.*.local
+/config/secrets/prod/prod.decrypt.private.php
+/public/bundles/
+/var/
+/vendor/
+###< symfony/framework-bundle ###
+
+###> phpunit/phpunit ###
+/phpunit.xml
+/.phpunit.cache/
+###< phpunit/phpunit ###
+
+/.env
+/.phpunit.cache
+/var/cache/
+/var/log/
+/var/sessions/
+*.local
+create_test.php
